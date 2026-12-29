@@ -46,3 +46,7 @@ Abajur dourado, cama patricinha, chaise rosa, cobertor patricinha, guarda-roupa 
 As ilustrações dos itens, paredes e pisos estão incorporadas no próprio `Quartinho.html` como imagens PNG em Base64. Assim, o editor funciona sem buscar esses recursos em um servidor externo.
 
 Para preparar sprites transparentes em formato JSON, consulte o [guia do conversor PNG para JSON](ferramentas/png_para_json/README.md). Essa ferramenta é independente do editor.
+
+## Cenários animados
+
+A [galeria de cenários](Cenarios/cenarios_pixel_art_galeria_animada_160_160.html) reúne cinco cenas em pixel art com animações independentes. Abra o arquivo diretamente no navegador para alternar entre os cenários, pausar a animação e ajustar a velocidade. Os dados JSON de cada cena também podem ser copiados ou baixados pela própria interface.
