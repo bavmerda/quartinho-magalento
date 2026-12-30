@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Melancia Dash — Pixel Runner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  :root {
+    --bg: #1e1233;
+    --panel: rgba(30, 18, 51, 0.86);
+    --border: #ff9ec4;
+    --accent: #ff4d7d;
+    --green: #4ade80;
+    --gold: #ffd447;
+    --cyan: #67e8f9;
+    --text: #fff8f0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg);
+    font-family: "Courier New", Courier, monospace;
+    color: var(--text);
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #2d144d 0%, #120921 100%);
+  }
+  #app {
+    position: relative;
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: min(100dvh, calc(100vw * 9 / 16));
+    max-width: 1280px;
+    max-height: 720px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 3px solid rgba(255, 182, 214, 0.35);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+    background: #1a0f30;
+  }
+  @media (min-aspect-ratio: 16/9) and (max-height: 520px) {
+    #app {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+      border: none;
+    }
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+  }
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    pointer-events: none;
+    gap: 8px;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .pill {
+    background: rgba(20, 11, 38, 0.72);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 3px 0 rgba(0,0,0,0.4);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-weight: 900;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    backdrop-filter: blur(2px);
+  }
+  .pill.score { border-color: #ffd447; color: #fff6c2; }
+  .pill.coins { border-color: #4ade80; color: #d8ffe4; }
+  .pill.combo { border-color: #ff6b9d; color: #ffd4e3; display: none; }
+  .pill.combo.active { display: inline-flex; animation: pop 0.18s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(1.25); }
+    100% { transform: scale(1); }
+  }
+  .hearts {
+    display: inline-flex;
+    gap: 4px;
+    font-size: 17px;
+    line-height: 1;
+  }
+  .heart-lost { opacity: 0.25; filter: grayscale(1); }
+  .icon-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: rgba(20, 11, 38, 0.78);
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 3px 0 rgba(0,0,0,0.45);
+    color: var(--text);
+    border-radius: 10px;
+    width: 38px;
+    height: 36px;
+    font-size: 16px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.08s, background 0.15s;
+  }
+  .icon-btn:hover { background: rgba(58, 30, 99, 0.92); }
+  .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.45); }
+
+  /* Dash meter */
+  #dash-bar-wrap {
+    position: absolute;
+    top: calc(54px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .dash-label {
+    font-size: 11px;
+    font-weight: 900;
+    color: #b8f5ff;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.7);
+  }
+  .dash-bar {
+    width: 86px;
+    height: 10px;
+    background: rgba(20, 11, 38, 0.75);
+    border: 2px solid rgba(255,255,255,0.45);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .dash-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #67e8f9, #ff9ec4, #ffd447);
+    transition: width 0.06s linear;
+  }
+
+  /* Controls */
+  #touch-controls {
+    position: absolute;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    left: calc(14px + env(safe-area-inset-left));
+    right: calc(14px + env(safe-area-inset-right));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 12;
+    transition: opacity 0.2s;
+  }
+  #touch-controls.ghost .ctrl-btn {
+    opacity: 0.42;
+    border-width: 2px;
+  }
+  #touch-controls.hidden-btns {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #mobile-hint {
+    position: absolute;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 11, 38, 0.78);
+    border: 2px solid rgba(255, 158, 196, 0.55);
+    color: #fff6f9;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    z-index: 11;
+    cursor: pointer;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #mobile-hint.hidden { display: none; }
+  #tap-flash-left, #tap-flash-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 5;
+    transition: opacity 0.14s ease-out;
+  }
+  #tap-flash-left { left: 0; background: linear-gradient(90deg, rgba(255,126,179,0.22), transparent); }
+  #tap-flash-right { right: 0; background: linear-gradient(270deg, rgba(56,189,248,0.22), transparent); }
+  #tap-flash-left.show, #tap-flash-right.show { opacity: 1; }
+  @media (max-width: 600px) {
+    .ctrl-btn { min-width: 110px; padding: 14px 18px; }
+    .ctrl-btn span.sub { display: none; }
+  }
+  .ctrl-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    border: 3px solid #fff;
+    box-shadow: 0 5px 0 rgba(18, 9, 34, 0.75);
+    border-radius: 16px;
+    padding: 13px 20px;
+    min-width: 116px;
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: 0.8px;
+    color: #fff;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: transform 0.06s, filter 0.1s;
+    opacity: 0.92;
+  }
+  .ctrl-btn span.sub {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.85;
+    letter-spacing: 0.4px;
+  }
+  .ctrl-btn.jump {
+    background: linear-gradient(180deg, #ff7eb3 0%, #e03e75 100%);
+    border-color: #ffe3ef;
+  }
+  .ctrl-btn.dash {
+    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    border-color: #e0f7ff;
+  }
+  .ctrl-btn:active, .ctrl-btn.pressed {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 rgba(18, 9, 34, 0.75);
+    filter: brightness(1.12);
+  }
+  .ctrl-btn.cooldown { opacity: 0.52; }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(16, 8, 32, 0.52);
+    backdrop-filter: blur(3px);
+    z-index: 20;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%;
+    max-width: 520px;
+    background: linear-gradient(180deg, rgba(44, 23, 74, 0.96) 0%, rgba(25, 13, 44, 0.98) 100%);
+    border: 3px solid #ff9ec4;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.45), 0 0 36px rgba(255, 110, 170, 0.25);
+    border-radius: 20px;
+    padding: 22px 20px 20px;
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    background: #14532d;
+    border: 2px solid #4ade80;
+    color: #bbf7d0;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: clamp(24px, 5vw, 34px);
+    line-height: 1.05;
+    color: #fff6c2;
+    text-shadow: 0 4px 0 #c02660;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    font-size: 12px;
+    line-height: 1.38;
+    color: #f3e8ff;
+    margin-bottom: 8px;
+  }
+  .pony-picker {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+  .pony-card {
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.07);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 6px 3px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .pony-card:hover {
+    background: rgba(255, 255, 255, 0.14);
+    transform: translateY(-2px);
+  }
+  .pony-card.selected {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: var(--pony-accent, #ffd447);
+    box-shadow: 0 0 14px var(--pony-glow, rgba(255, 212, 71, 0.45)), 0 3px 0 rgba(0,0,0,0.35);
+    transform: translateY(-2px) scale(1.03);
+  }
+  .pony-card canvas {
+    width: 44px;
+    height: 54px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    pointer-events: none;
+  }
+  .pony-name {
+    font-size: 9.5px;
+    font-weight: 900;
+    line-height: 1.05;
+    color: #fff8f0;
+    white-space: nowrap;
+  }
+  .pony-tag {
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.32);
+    color: var(--pony-accent, #ffd447);
+  }
+  @media (max-width: 520px) {
+    .card { padding: 14px 12px 12px; }
+    .pony-picker { gap: 4px; margin: 6px 0 8px; }
+    .pony-card canvas { width: 34px; height: 42px; }
+    .pony-name { font-size: 8px; }
+    .pony-tag { display: none; }
+  }
+  .tips-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .tip {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    padding: 8px 6px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .tip strong {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 2px;
+    color: #ffd447;
+  }
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+  .stat-box {
+    background: rgba(0,0,0,0.28);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 8px 6px;
+  }
+  .stat-box .lbl { font-size: 10px; color: #d8b4fe; font-weight: 700; }
+  .stat-box .val { font-size: 18px; color: #fff6c2; font-weight: 900; margin-top: 2px; }
+  .play-btn {
+    cursor: pointer;
+    width: 100%;
+    padding: 13px 18px;
+    border: 3px solid #fff6c2;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ff5d8f 0%, #c92a5d 100%);
+    box-shadow: 0 5px 0 #6e1033;
+    color: #fff;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45);
+    transition: transform 0.08s, filter 0.12s;
+  }
+  .play-btn:hover { filter: brightness(1.08); }
+  .play-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #6e1033; }
+  .record-line {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #ffd4e3;
+    opacity: 0.9;
+  }
+  @media (max-width: 480px) {
+    .pill { font-size: 12px; padding: 4px 8px; }
+    .ctrl-btn { min-width: 100px; padding: 11px 14px; font-size: 14px; }
+    .tips-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill score"><img id="hud-coin-icon" alt="moeda" style="width:18px;height:18px;image-rendering:pixelated;"><span id="ui-score">0</span></div>
+      <div class="pill coins"><img id="hud-melon-icon" alt="melancia" style="width:18px;height:21px;image-rendering:pixelated;"><span id="ui-coins">0</span></div>
+      <div class="pill combo" id="ui-combo">🔥 <span id="ui-combo-val">x2</span></div>
+    </div>
+    <div class="hud-group">
+      <div class="pill" title="Vidas">
+        <span class="hearts" id="ui-hearts">❤️❤️❤️</span>
+      </div>
+      <button class="icon-btn" id="btn-mobile-mode" type="button" title="Modo de controle mobile">📱</button>
+      <button class="icon-btn" id="btn-mute" type="button" title="Som (M)">🔊</button>
+      <button class="icon-btn" id="btn-pause" type="button" title="Pausar (P)">⏸</button>
+    </div>
+  </div>
+
+  <div id="dash-bar-wrap">
+    <span class="dash-label">DASH</span>
+    <div class="dash-bar"><div class="dash-fill" id="ui-dash-fill"></div></div>
+  </div>
+
+  <div id="tap-flash-left"></div>
+  <div id="tap-flash-right"></div>
+  <div id="mobile-hint" class="hidden" title="Toque para fechar">Esquerda: PULAR • Direita: DASH • Gire p/ mais visão ↻</div>
+  <div id="touch-controls">
+    <button class="ctrl-btn jump" id="btn-jump" type="button">
+      <span>PULAR</span>
+      <span class="sub">ESPAÇO / ↑ / W</span>
+    </button>
+    <button class="ctrl-btn dash" id="btn-dash" type="button">
+      <span>DASH!</span>
+      <span class="sub">SHIFT / → / X</span>
+    </button>
+  </div>
+
+  <!-- Tela inicial -->
+  <div class="overlay" id="screen-start">
+    <div class="card">
+      <h1>MELANCIA DASH</h1>
+      <p class="subtitle">
+        No PC ou no celular! Salte entre as ilhas no céu, desvie dos espinhos e dê <strong>DASH</strong> para estourar melancias gigantes!
+      </p>
+      <div class="pony-picker" id="pony-picker" aria-label="Escolher unicórnio"></div>
+      <div class="tips-grid">
+        <div class="tip"><strong>PULO DUPLO</strong>Espaço, ↑ ou W para subir alto</div>
+        <div class="tip"><strong>DASH</strong>Shift, → ou X atravessa o ar</div>
+        <div class="tip"><strong>MELANCIAS</strong>Dash quebra e dá +pontos & moedas!</div>
+      </div>
+      <button class="play-btn" id="btn-play" type="button">JOGAR ▶</button>
+      <div class="record-line" id="start-record">Recorde: 0 pts • Cofre: 0 moedas</div>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div class="overlay hidden" id="screen-pause">
+    <div class="card">
+      <h1>PAUSADO</h1>
+      <p class="subtitle">Respira fundo e prepara o próximo dash!</p>
+      <button class="play-btn" id="btn-resume" type="button">CONTINUAR ▶</button>
+      <div style="height:10px"></div>
+      <button class="play-btn" id="btn-restart-pause" type="button" style="background:linear-gradient(180deg,#64748b,#334155);border-color:#e2e8f0;box-shadow:0 5px 0 #1e293b;">RECOMEÇAR ↻</button>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay hidden" id="screen-over">
+    <div class="card">
+      <div class="badge" style="background:#581c87;border-color:#f472b6;color:#fbcfe8;">FIM DA CORRIDA</div>
+      <h1 id="over-title">BOA CORRIDA!</h1>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="lbl">PONTOS</div>
+          <div class="val" id="over-score">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">MELANCIAS</div>
+          <div class="val" id="over-melons">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">MOEDAS</div>
+          <div class="val" id="over-coins">0</div>
+        </div>
+      </div>
+      <button class="play-btn" id="btn-retry" type="button">CORRER DE NOVO ↻</button>
+      <div style="height:8px"></div>
+      <button class="play-btn" id="btn-menu-over" type="button" style="background:linear-gradient(180deg,#64748b,#334155);border-color:#e2e8f0;box-shadow:0 5px 0 #1e293b;font-size:15px;padding:11px 16px;">VOLTAR AO MENU ↩</button>
+      <div class="record-line" id="over-record">Recorde: 0 pts</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === SPRITES CONVERTIDOS DE PNG PARA JSON (cores + mapa) ===
+const SPRITES = {"parado":{"nome":"parado","largura":45,"altura":59,"bloco_original_px":6,"transparente":".","total_cores":24,"cores":{"a":"#F4FBFB","b":"#08090E","c":"#925236","d":"#BBD4E2","e":"#F7CDA2","f":"#4F3033","g":"#161828","h":"#FEDF4A","i":"#EC9C29","j":"#6A709B","k":"#8A94AE","l":"#7A625C","m":"#9C7D60","n":"#4D4C6A","o":"#ACB2BE","p":"#6ACA66","q":"#2F714D","r":"#FFF2B8","s":"#AE5C18","t":"#CB989A","u":"#FE7765","v":"#49A465","w":"#D86C50","x":"#FA96AA"},"mapa":["....................bbbbbbb..................","....................b.....b..................","....................b....bbb.................","....................b...bpppq................","....................b...bpppb................","....................b....bug.................","....................b........................","....................b........................","....................b........................","....................b........................","..............bbbbbbbbbbbb...................","..............ccccccccccccb..................","............ggcccccccccccccb.................","...........fccccccccccccccccff...............","........bbccccccfcccccfcccccccb..............",".......bcccfccccfcccccfcccccccb..............","........bffcccfccccccgefcccccccb.............","........bfccccfcccccfbeefccccccb.............","........bcccccccccfffebeefcccccb.............","........bccccccccbftbbbbbeffccb..............","........bcccccccflelfggoaeefccb..............","........bcccccfmteeedfffleembb...............","........bcccccbeeeeedffffeem.....g...g....mf.",".........bcccfteeeeedfflleem....gd..fdg..lef.",".........bccccbeeexxxeeeeeem...gaagfff..frl..",".........bcccf.beeeeeeeeeeem...addoaaadfrm...",".........bccc...beeeeettteg..fgaordodrlrem...",".........gff...fccmeefb.....fakodeaodmretln..","..............chiiiiiis.....addjaaaaadmmldn..","..............ssshhhihisb..oadjaaaaaaaaddn...","..............gchhhhchifibbaadjaaaafbfaaab...","...............ihihhifffiibaadjaaaaogaaaab...","..............bhhihhhhhhbbbaodjaaaadffaaad...","..............ghhiciihhfeeenddkaaaaallaaaak..","..............ihhhhsssifeeendjaadaaaaaaaaaaa.","..............miihhiicgnggfddjaajdaaaaaaaadab","......ggg.....bhhhigggnjddddodaadjddddaadaaab",".....gaaag..bbbgfffqqgddddakkaaaddjgbbkkaaaeb","....gaaaaabbnaagqqvvvqnndaajoaaaddj...bbknn..","...gaaaddogaaaadbbgveebdjajaaaaaadj..........","..gdaadddbaaaaaaaddbeebdakkaaaaaadb..........","..gaaddkbjaaaaaaaajpptmaaaaaaaaaaab..........","..gaaddfbaaaaaaaaabwwfaaaaaaaaaaaab..........","..gaaddfbaaaaaaaaanbuubaaaaaaaaaaab..........","..gaaddfbaaaaaaaaaakbbbaaaaaaaaaadb..........","..baaddfbaaaaaaadaadddaaaaaaaaaadd...........","..gkaddfbaaaaaaaodaaaaaaaaaaaaaddb...........","...gaddf.baaaaaandddaaaadaaaadddnb...........","...gadof.baaaaaankodddddnaaaankkob...........","..naddo..bdaaaojkkknggggglaaanoddb...........","jdadddg.baaaadnkokkg.....baaandddb...........",".ddddb..baaaabjooob......baaafddb............",".bbbb...baaabbjkdb.......baanoddb............","........baaab.bodb.......baanoddb............","........bdaab.goob.......bdanoddb............","........bdaab.gool.......bdanddoj............","........bddtt..nttm......bddefoxtb...........",".........gxee..bbbbb......feebbbbb...........",".........bbbb.............bbbb..............."]},"correndo":{"nome":"correndo","largura":52,"altura":59,"bloco_original_px":6,"transparente":".","total_cores":24,"cores":{"a":"#F4FCFB","b":"#0C0D12","c":"#925236","d":"#B6D0DC","e":"#22202C","f":"#F8CA9E","g":"#5C3630","h":"#8C96AF","i":"#4E5054","j":"#F2A42E","k":"#FEE24E","l":"#44261A","m":"#867866","n":"#B08E71","o":"#D3AA88","p":"#EAEED7","q":"#766E9A","r":"#E0B3BA","s":"#66DC72","t":"#B4893C","u":"#459560","v":"#F38AAE","w":"#F26153","x":"#96CC8D"},"mapa":["............................bbbbbbb.................","............................b.....b.................","............................b.....b.................","............................b....bbb................","............................b...bsssb...............","............................b...bsssb...............","............................b....bcb................","............................b.......................","............................b.......................","............................b.......................","............................b.......................","......................bbbbbbbbbbbb..................",".....................bccccccccccccb.................","...................blccccccccccccccbb...............","................bblccccgccccccgccccccb..............","...............gcccccccgcccccggccccccb..............","...............bcclccccgcccccggccccccb..............","................blccccgcccccbfflccccccb.............","................bccccccccccgmbbogcccccb.............","................lcccgcccccglgmboogcccgb.............","...............eccccgccggcgibbbiffggcb..............","............bbgcccccgccbofbaillaffnlcb..............","............bcccccccclbffffamgglffn.................",".............bcccccclnfffffamggmffn..............ll.","..............lgggcggbfffffamggcffn.....b...e....oi.","...............bbgggggbfffvvfffffff....bpb.epb..om..","................lggggggbofffffffff....baaeeieeenfm..","....................bbllbcofoiiim....dearddapoofn...","....................ljkkjjjotb.....hdpearpdhmpffi...","....................lkjcjjjjjjb...hpddidaaadmofmpde.",".....................lljkkktjgjb.dpdpqdaaaaapmmmdi..","......................jkkkktjgjjbbdpdqaaaaaaaadde...",".....................lkkjkkkclljedppdqaaaambeaaae...",".....................tkkjckkkkkbelpddqaaaadlpaaai...","....................lkkkjjtjjklfffmpdhaaaaaggaaaah..","....................gkjkkjjcgllffompqaadaaaapaaaaad.","...........eee......bjkkkkjjggdbbepddaahaaaaaaaaappb",".........bbaaaib..bbbtkjjllbiddhpadhaaadqaaaaaaaadpb","........bpdaaaapbbbaamblluuiiddhpqhaaaaddieeeaahappb",".......bdaapddddeaaaadhbuuufgqqdqhaaaaaddde..eepddb.","bb....iaappddhieaaaaaaddebffghdqdaaaaaaadq.....bbb..","bpmmmmaappddi.baaaaaaaaaquxomaaaaaaaaaaade..........",".edappppddddb.haaaaaaaaabnnghaaaaaaaaaaap...........","..eddddddddi..daaaaaaaaablwwlaaaaaaaaaaaa...........","...idddddde...daaaaaaaaaaebbbaaaaaaaaaaaa...........","....ehdddb....daaaaaaaaaaddddaaaaaaaaadad...........",".....bbbb.....daaaaaaahaaaaaaaaaaaaaaaddd...........","..............daaaaaadqdaaaaaaadaaaaaaqh............","............eiaaaaaaaiqhdddppppdiaaaaahb............","...........eaaaaaaaaqhhqiiidddddhqaaaaah............","...........eaaaaadhbhhhhh..bbbbbbbqaaaaab...........","...........baaibbb.bhhhhb........bqhaaaaa...........","..........baah.....bhddb.........bhgbdaaah..........",".........baaa......bdddb.......bbeddebdaap..........",".......biaaad.......idddb....binddddb..haap.........",".......brpai.........bdddh...bnnddhb....daad........",".......brri...........idhnb..beeee......eddrhb......",".......bbb.............iooo..............mdrrb......",".......................bbbbb..............bbbb......"]},"dash":{"nome":"dash","largura":56,"altura":55,"bloco_original_px":6,"transparente":".","total_cores":24,"cores":{"a":"#F4FBFB","b":"#101016","c":"#8F5136","d":"#B4CBD8","e":"#F9CDA0","f":"#24282F","g":"#D5DEDE","h":"#5C342E","i":"#FFE050","j":"#8A9CA8","k":"#726F7E","l":"#B09174","m":"#FF9A30","n":"#4D4B69","o":"#887856","p":"#64C070","q":"#88DFDD","r":"#FEF7C0","s":"#3A8050","t":"#CE963B","u":"#F0604F","v":"#8AE373","w":"#C5A0AC","x":"#F18EB0"},"mapa":[".......................bbbbbbbb.........................",".......................b......b.........................",".....................bbbb......b........................","....................bvpppb......b.......................","....................bppppb......b.......................",".....................buu.........b......................",".................................b......................",".................................b......................","............................bbbbbbbbbbbb................","............................bccccccccccc................","..........................bbcccccccccccch...............",".........................bcccccccccccccccb..............",".....................bbbbcccccchccccccccccbb............","......................hhcccccchhccccchccccccb...........",".......................bccccchcccccchhccccccb...........","......................bccccchcccccchlehccccccb..........",".....................bccccchccccchhleeehcccccb..........","..................bbbcccccchcccchllebeeehccccb..........",".................bbccccccchhccffeobbbbeelhccb...........","...................fhcccccchbbbeendffbbeehhcb...........","...................bfhcchhblleeeeeahhleeehhb............","..................bbbbhhhhhheeeeerahhheeeh..............",".....................bbbhhhhbeeeerahhheeeh............h.",".......................bbbbbbbeeexxeeeeeef.bf...ff...fl.","......................btiiimmbbeeeeeeeeeo.bkafffjf..hro.","......................bmiimmmmmhweeeeeeebbbaangajbbhrl..",".......................bhhtiiimmtbbbbbbfrafawanaagoref..","........................hmiiiiicmtffngggggnawajdwlreo...","......................ttiiiitiiitfbfddggadnggaadkeelgdk.","....dgaaqqqq.........biiiiiihmiiiiibbbadgjgaaaaaaooojj..",".....................biimiiimhmmiioeeebgjgaaaaaaaaddb...","...........ffff......bciiiimmmbiimceeebkgaaaaabbwaaab...","........bffaaaabb.....bhiimmmmbfffflelbgaaaaaaaohaaab...","fff.....jrraaaarab.bbbbsbbbbbbfdggdbbbdaaaaaaaacfaaaaf..",".dakkkkgrrggggggakkaaagfssssonddkggjgaaaaadaaaaaaaaaaaw.","..kdggaaggddddjnngaaaaadjbseebddjjwaaaaaaadjaaaaaaaaaggn","...fdddggddddk.baaaaaaaagbveebdaaaaaaaaaaaddkggaaaaaaagn","....bkddddgbb.baaaaaaaaabtvvbdaaaaaaaaaaaaddkbbbbdajaaan","......ddddw...baaaaaaaaabuvfdaaaaaaaaaaaaggkb.....jajdk.","......bbbbb...baaaaaaaaabuufaaaaaaaaaaaaagk........bbb..","..............baaaaaaaaadfubaaaaaaaaaaaaag..............","..aaaaqqq....ndaaaaaaaaagdkkaaaaaaaaaaaaan..............","...........kdgaaaaaaaajgaaaaaaaaaaaaaaaggfb.............","..aaaq....baaaaaaaaaakddddaaaaaaaaaaaaakdjdbb...........",".........baaaaaaaaaajnnnddddaaaadjaaaaankddddb..........","........baaaadaaaaajjjjnbbkddddddjdaaaaandddddb.........",".......baaaan.bbbfnkjjkb...bdddddjnaaaaajkdddddb........","......baaaak..fddddddnb.....bbbbbbbfaaaaabbbdddd........",".....nwaagj..fdddk..................bjaaagb..jddwb......",".....nwdk...odddf.....................fgaag...jwwb......",".....bbb...blddb........................jaad...bbb......","...........bllf.........................kgaaw...........","...........bbb...........................ddgglb.........","..........................................leegb.........","..........................................bbbbb........."]},"pulando":{"nome":"pulando","largura":48,"altura":60,"bloco_original_px":6,"transparente":".","total_cores":24,"cores":{"a":"#F4FBFB","b":"#0A0A14","c":"#905236","d":"#B8D0DE","e":"#6C7682","f":"#F6C99E","g":"#1F1C26","h":"#3E2E24","i":"#D6E8EC","j":"#9AA6BC","k":"#FEDF4F","l":"#4D4D54","m":"#EC9C26","n":"#BA9299","o":"#E2C5C8","p":"#D4AF8A","q":"#D97D1C","r":"#3E8E53","s":"#6A5822","t":"#9BCC69","u":"#57CA5F","v":"#EB665B","w":"#AB7878","x":"#F47CAF"},"mapa":[".....................bbbbbbb....................",".....................b.....b....................",".....................b....bbb...................",".....................b...buuub..................",".....................b...btutb..................",".....................b....bvb...................",".....................b..........................",".....................b..........................",".....................b..........................",".....................b..........................","...............bbbbbbbbbbbb.....................","...............cccccccccccch....................",".............bbccccccccccccc....................","............cccccsccccccccccchh.................",".........hhhccccchccccchhccccccb................","........bccchcccchccccchhccccccb................",".........bhhccchhcccccbffhccccccb...............",".........bcccccccccccsgfcvscccccb...............",".........bcccchccccchhfbbflcccccb...............",".........bcccchcccbhlbbbbbfncccb............ll..",".........bcccchccbnplahhhaffhscb..bg...eg..wpc..",".........bcccccbbffffahhhwffg....hilgghhhhefh...","...........bccgfffffoahhhcffg....liilaaiocfh....","...........bccbfffffoashhcffg..bblooldiicfph....","...........bcccbhfffxxffffffb.biiloiaejcfpcdgg..","...........bcch.bwfffffffffw..waijdaaaddwpeiil..","...........hcg...bpffffpppn..eaaaeaaaaaaiwdjh...","..........hhb..bsssqpfghb...eaiidjaaaaejaaib....","..............bkkmqmmmmmgb.bhidadjaaalcelaai....","..............bmqsqkkcmksmblddaddjaaaawhhaaaab..","...............bbqkkkkshhmbbiaiddjaaaaadiaaaaab.","................bkkmkkkkkhffgaddeaiaaaaaaaaaaaab","................bkkmqmkkkhffhadedadjaaaaaaaaijab","................gkkkmqqkkhppeaiedaiediiiaaaaaaab","...............bkkkkkqcchleedjieaaidjegggeddiin.","...............bkmmkkkkhjjoijjeiaaaddg....hggg..","................bkkkqhhggdededaaaaaddb..........","........gbbb.....bbbhrrrbbjeiaaaaaaadb..........","........jaaag..bgbbrrruffbdiaaaaaaaadg..........",".......jaaaaabbaaddbbgfffbaaaaaaaaaadb..........","......jaaadddeaaaadddgtthdaaaaaaaaaadb..........",".....laaaddehjaaaaaaecttbjaaaaaaaaaddb..........",".....laiddg.baaaaaaaebvvcbaaaaaaaiddejjjj.......",".....eaiddb.baaaaaaaaebbbbaaaaaaaajhddddie......","....baaidg..baaaaaaaaadddaaadaaaaaaabdddde......","g...baiidg..gaaaaaaaaaaaaaaaedaaaaaaabbbde......","jghhaidddb..gaaaaaaadiaaaaaddeeiidaaab.gde......","hdiiiiidg...biaaaaaajdddddddddjbbbeiabglde......","..eddddg....biaaaaaaleeeeeeee.....eaabejdl......","...gggg.....jaaaaaaeeeeg........bnaaj..nn.......","..........gaaaaaaaeejjj.........boaj...bb.......","..........gaaaaaalldddb.........goog............","..........haajgggdjjlb..........boe.............",".........baad..bddjg.............g..............",".........baae..bddg.............................",".........jaab..lddg.............................",".......booaab.bnjdg.............................",".......booddb.bnng..............................",".......boonb..bnw...............................","........bg.....bb..............................."]},"melancia":{"nome":"melancia","largura":29,"altura":35,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#7EB850","b":"#367244","c":"#4E8E45","d":"#192A26","e":"#2A563A","f":"#264335","g":"#5E9E4C","h":"#F48496","i":"#A9D470","j":"#DEF2C0","k":"#98CA61","l":"#B6D684","m":"#6AA66E","n":"#47603C","o":"#D8937E","p":"#A9A074","q":"#3E3D48","r":"#616C66","s":"#7C787D","t":"#84B87E"},"mapa":["..................df.........",".................ekf.........","...............dfad..........","..............fkaabd.........",".............dabfccf.........",".............dgd.fef.........","............dccbd............",".........ddddddddddd.........",".......ddbekbbabbacbdd.......","......datbagbbaabcabcgd......",".....cicbkkgbaaabbaabbab.....","....cgbgljjmbaaabbbaacbab....","..dcabgjjjjgmaaaabbaaabbgbf..","..digbjjjigglaaaagbgaaabbbd..",".dkacmjjligglaaaaabbaaabbbcd.",".diackiiiimcaaaaaabbaaaabbcd.",".dkacjiiiibbaaaaaabbbaaabbcd.","daacblkkkbbbaaaaaabbbaaabeccd","dagbbakgrfbcaaaaaabbdgaaaebcd","dabbcaadsddcaaaaaanqddaaaeecd","dabbgaaddddgaaaaaandddaaaeecd","dabbcahhddcafaaadacddhhaabecd","dabbchhhhbcaadddaagbhhhhgeecd","dabbcphhmbbaaaaaaacbohhgceecd","dgabbaaabbbaaaaaaacbbaageeccd",".dgbbaaabbbaaaaaaabbbacceecf.",".dccbaaagbbgaaaaaabbccccebcd.","..dcecaaabbgaaaaagbeccccebf..","..dcbecaaabbaaaaabeeccceecd..","...dbebccabbaaacceeccceeef...","....ebeccceeccccceeccceeb....",".....beecccecccccebcceecd....","......dffcceeccceeccefd......",".........fbceecceccfd........","...........dddddddd.........."]},"moeda":{"nome":"moeda","largura":27,"altura":27,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#F7B839","b":"#D67C23","c":"#FCCE44","d":"#FEDF63","e":"#A05324","f":"#FCB9BE","g":"#AE642C","h":"#F0A128","i":"#FEFCF3","j":"#FEF6C0","k":"#FFEAA8","l":"#FBE086","m":"#D3844B","n":"#EABE55","o":"#F393AA","p":"#E29A3F","q":"#EEB0A2","r":"#E1807A","s":"#6E3C26","t":"#FCD7CD"},"mapa":["..........eeeeeeee.........",".......eeeijjjdddbeei......","......ekiijdddddddhaip.....",".....gjjddnnnnnndcddipe....","....gikdmbbbbbbbppdlijhb...","...gikdbhhbaaaaaaliiiiijj..","..ejkdbbhaaaaaaaaaakiicbhg.","..eidbbhaaaabaaaaaahiccbag.",".gjddbhaaaapqbaaaaaaicccgb.",".gidpbaaaaartqbaaaaakcccbb.","eildbbahhhpitfmpppaaaaccdbg","eiddbapqkkjktffqqqpaahcccbg","ejddbaabffkkfffffomaahcccbg","ejccbaaamfffffffoghaahcccbg","elccbaaaabfffffomhaaahcccbg","elccbaaaabffffffmaaaahcccbg","elccbaaagfffofffogaaahccdbg","enccphaabforbmrffbaadcckbbg",".eccahaahmbphhbmmhaakcckgb.","..eccbhaahhaaaahhaaldckgbe.","..scccbaaaaaaaaaaandcckghe.","..ebcccgaaaaaaaaaalccjghb..","....pccchhaaaaaaklccjgbb...",".....bcccchhhjjjccckgbbs...",".....gbacccccccccllbggs....",".......ggpacccddcmgg.......","..........eeeeeeee........."]},"espinho":{"nome":"espinho","largura":53,"altura":41,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#2A4C38","b":"#1E1F2A","c":"#527D40","d":"#263030","e":"#5E8C46","f":"#465C3E","g":"#7EA858","h":"#8DB658","i":"#A28C59","j":"#632E46","k":"#404636","l":"#A6325A","m":"#761F4A","n":"#807744","o":"#C85267","p":"#B2B468","q":"#9E9A6C","r":"#40203C","s":"#7E3854","t":"#D4D080"},"mapa":[".................................bbb.................","..............bbbb..............dqb..................","..............bhggbb....b.......qk...................","..............bcecgeb...bf.....npk...................","...............beefeb...kakeeeefnk.........srsr......","...............bfgefb.bdpggeeeeccfb.......jormj......","................bccfdbfheeeffffcccfb....bboomrrr.....",".................bbbbhhccaabbbbafceabbb.eboorllr.....","...................bghccacf....baceeqi..eblmslr......","........dd....bd...khccabbk.....baceeb..aebmmmr......",".......rold...bid.becfd..........bcceab.bffadbd......",".......bmmd..bdiefdefbbbb...b...dnaccfb.kkbddb.......","........bbfbbghgfffefbaaabbnb...dbdcccbkkb...........","..........behcccfbgcdbaaafcab.bbbdbeccbab............",".........bfgccaddbgfbaaaafeebbaaadbeeacbabb.....bdbb.","......bbbbhcaabb.befbbbbaaaccbaaabheaabdaaab...bhgeb.",".......qdheadb...befb...bbaaccbabbhgaabbaaaab.fgfecb.","bfffd..bgeab....kcefabkb.bddfcfb.ggcab...daaabffced..","begeekbegcab...bfaffanb.daaadaadggcfnbb..bdaafaffd...",".deecebgcfpd..ddaffcanbbababbdbhgeaiitbd...bacbbb....",".bfeeafecab...dffcacaabaafkbbbeeefabbbbd...bfea......","..bccaegcab..bbafadkaadaafpbeeecaabaaaaa...bfea......","...ddbbgcab.bolbaabbaaabbfngeccadbaaaackb..bfca......","......bgcabbjolmbaanbbbdhheccaabaabaaacjlr.bcffd.....","......beeabbrmjjdaaqqfggeccfaddbaaadbfajmjbccfffb....",".b.....agcadabbaaaanegecaadnibabafabaaddrbfccab......",".b.....bfcadaaabadgeeaabbdbbfbaadffbabqbbcccab.......",".db...bbbccadbaabgecaabaaaababaadffbdbgffcaabb.......",".btdbbbfbbcfaabbhgcabbabafcbabaadabbbgeccfabaaad.....","..bppfcaabaaaabhccadaaabaaccbfbbbbchhccaaabaaaca....b","...difcaabbaaabgcaaaaaaabafcdbtbcggccaadbb.ddaccbbbbi","....becab..bbbhcfaddabdaabaaabfcecfffdbdaab..dfcfiin.",".....ecab.bbbkecaadaabdffdaaacecaadkibaaaad...dccdd..",".....efab.bkpfccaddbacbafabaeefabdbabbaabddb..dceb...",".....fcab..bnaccabbafacbaadeefabdabaabajojb...dced...","....bccfab..bccaabdaaaafbafcaaabadaaaabjlld..bacfd...","...bqfcccad.bccaababaaafabfaaabaddaaabadmjd.bfcfd....","..bibdacccabbaaaaadadaaaadcaabaabaaabaaabjbdaaadnb...","..b....afaaaadaaaadaadaabaaadbaaaaadfaaaadaaaaadbkb..","........baaaaadfaaadaababaaabaaaaddaabaadaaaaad......",".........bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb......."]},"coracao":{"nome":"coracao","largura":27,"altura":24,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#E8345D","b":"#B62052","c":"#0E162D","d":"#1A1620","e":"#D42A58","f":"#7C1A40","g":"#4A1C37","h":"#1E1B30","i":"#040C20","j":"#C42655","k":"#EF758D","l":"#FAA8BA","m":"#2B1A26","n":"#EA4368","o":"#952746","p":"#FA97AA","q":"#FDFBFC","r":"#5E223F","s":"#A61A48","t":"#FACED7"},"mapa":[".....ciiic........ccccc....","...craaaaahd....chaaaasdd..","..iaaaaaaaao...ijaaaaajbbc.",".iaaalllnaaar.dbaaaaaaabbf.",".raatqqlkaaaaoeaaaaaaaaabbh","cnnptqkaaaaaaaaaaaaaaaaabbg","canplkaaaaaaaaaaaaaaaaaabbg","daapkaaaaaaaaaaaaaaaaaaabbg","caaaaaaaaaaaaaaaaaaaaaaabbg","caankaaaaaaaaaaaaaaaaaaabbg","daaanaaaaaaaaaaaaaaaaaabbbg","dfaaaaaaaaaaaaaaaaaaaajbbbm",".iaaaaaaaaaaaaaaaaaaabbbbo.","..daaaaaaaaaaaaaaaaabbbbah.","..cbjaaaaaaaaaaaaaajbbbas..","...cbeaaaaaaaaaaaaebbbaoc..","....mbaaaaaaaaaaaabbbafd...",".....gbaaaaaaaaaebbbefd....","......gbbeaaaaeebbbjf......",".......hfbbbbbbbbbjg.......",".........mbbbbbbbeg........","..........dbbbbbam.........","...........rbbbed..........","............rbbd..........."]},"nuvem":{"nome":"nuvem","largura":34,"altura":22,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#FEFEFD","b":"#F7C5D7","c":"#1A162B","d":"#FAEFF2","e":"#F6DEE4","f":"#554256","g":"#4A324D","h":"#7C7987","i":"#B8B8BC","j":"#90687D","k":"#6A6477","l":"#705367","m":"#CC7EB0","n":"#885481","o":"#322B50","p":"#95929C","q":"#A67892","r":"#B0A6B0","s":"#D0ACBF","t":"#D3D3D3"},"mapa":["...............ccccc..............",".............ccaaaaacc............","............caaaaaaaaac...........","...........caaaaaaaaaado..........","..........chaaaaaaaaaaabc.........","......hiirqeaaaaaaaaaaabcccc......",".....taaaaebaaaaaaaaaaabbbaac.....","....kaaaaaaedaaaaaaaaabbaaaaac....","....kaaaaaaaaaaaaaaaaaaaaaaaabc...","....haaaaaaaaaaaaaaabbbaaaaaabc...","...osbaaaaaaaaaaaaabbbbbaaaaabc...","..pddeeaaaaaaaaaaadaaaebaaadbehf..","ciaaaaaaaaaaaaaaaaaaaaadaaaddaaag.","caaaaaaaaaadaaaaaaaaaaaaaaaaaaaabg","cbaaaaaaabeaaaaaaaaaaaabaaaaaaaabo","cbbaaaaabbbdaaaaaaaaaabbbaaaaaabbo","cbbbeaabbbbbdaaaaaaaabbbbeaaaabbbo",".cbbbbbbbbbbbaaaaaaabbbbbbbbbbbbl.",".cjbbbbbbnbbbbbbbbbbbbbjmbbbbbbjc.","...cfgggf.cmbbbbbbbbbbf.cggggfl...","...........cnbbbbbbbbc............",".............cccccccc............."]},"sol":{"nome":"sol","largura":45,"altura":45,"bloco_original_px":6,"transparente":".","total_cores":20,"cores":{"a":"#FFEA98","b":"#FECC8C","c":"#FBBA70","d":"#F9C47D","e":"#FCAC82","f":"#FEDE8F","g":"#1C1C2D","h":"#FFF5C7","i":"#0A122C","j":"#926A51","k":"#EDDA9B","l":"#6A544C","m":"#B49470","n":"#E0A774","o":"#574A4C","p":"#010414","q":"#8D544B","r":"#CE9664","s":"#CFC89A","t":"#9C7960"},"mapa":["......................cc.....................",".....................caac....................",".....................caac....................",".............dbb.....caac.....dd.............",".............daac....caac....caf.............","..............cff....cccd...caad.............",".......dd.....cfad..........daac.....dd......","......cafc.....cd............cc.....caf......","......caaac.......ggggggggg........caaf......",".......caafc....iikahhhhhhhgig....cfaad......","........caab..gghhabbbbbbbbaffgl..fafc.......",".........bd..lkkbbbbffffffbbbffn...fd........","............lhfbbaaaaaaaaaaabbebt............","...dd.......hbbbaahhaaaaaaaaabbefl......ddd..","...dacn...gsbbbaahhhhaaaaaaaaabbefji...cafc..","...daaac..ofbbaahhhhaaaaaaaaaaabebni..caaac..","....cffc.gafbaahhhaaaaaaaaaaaaabeebdg.cfdc...",".....cc..iabaahhhaaaaaaaaaaaaaabbebbg..c.....","........gkfbaahhaaaaaaaaaaaaaaaabeebm........","........ghbbaaaaaaaaaaaaaaaaaaafbbeebg.......","........ghbfaaaaaaaaaaaaaaaaaaafbbeebg.......",".ccccc..ghbfaaaaaaaaaaaaaaaaaaafbbeebg.dccccc","caaaac..ghbfaaaaaaaaaaaaaaaaaaaabbeebg.caaaaa","caaaac..gabfaaaaaaaaaaaaaaaaaaabbbeebg.caaaaa",".ccccc..gabfaaaaaaaaaaaaaaaaaaabbbeebg..ccccc","........gabbaaaaaaaaaaaaaaaaaabbbbeebg.......","........gabbbaaaaaaaaaaaaaaaabbbbeebbg.......",".........gfbbbaaaaaaaaaaaaaabbbbbeebg........",".....cc..iabbbbaaaaaaaaaaaabbbbbeeefg..c.....","....cffc.idbebbbaaaaaaaaabbbbbbbeebci.cfcc...","...dfaac..gdeebbbbbaaaaabbbbbbbeebri..daaac..","...cfdd....mdeebbbbbbbbbbbbbbbeeedj....dbfc..","............jdbeebbbbbbbbbbdeeeedo...........","..........d..obbeeebbbbbbbeeeebdo..d.........",".........cf...jjbbeeeeeeeeebbbqq..dfd........","........cffd..ppndbeeeeeeedccni..daaac.......",".......caff.....iimbbbbbbbbgii....caaad......","......caafd........gggggggg........caaf......","......dffd.....db............bd.....cfb......",".......d......caac...dcd....caac.............",".............daad....caad....caf.............",".............daac....caac....caf.............",".............dcc.....cffc.....cc.............",".....................cffc....................",".....................cffd...................."]},"arco_iris":{"nome":"arco_iris","largura":54,"altura":30,"bloco_original_px":6,"transparente":".","total_cores":15,"cores":{"a":"#F29CAE","b":"#FCC5A2","c":"#FEF0B2","d":"#A7DCB2","e":"#AEE1EE","f":"#9CB6E2","g":"#F6AFA8","h":"#BADEB1","i":"#A6D0E9","j":"#FED6AA","k":"#ACE0D4","l":"#D5E7B3","m":"#E4EAB2","n":"#AADEC4","o":"#F8A6B6"},"mapa":[".....................aaaaaaaaaaaa.....................","..................aaaaaaaaaaaaaaaaaaa.................","................aaaaaaaaaaaaaaaaaaaaaao...............","..............aaaaaaaaaaaaaaaaaaaaaaaaaa..............","............oaaaaaaggbbbbbbbbbbbbbggaaaaaao...........","...........aaaaaabbbbbbbbbbbbbbbbbbbbbaaaaao..........","..........aaaaabbbbbbbbccccccccjbbbbbbbaaaaao.........",".........aaaaabbbbbbccccccccccccccbbbbbbbaaaao........","........aaaabbbbbbjcccccccccccccccccbbbbbbaaaa........",".......aaaabbbbbbcccccccdddddddcccccccbbbbbaaaa.......","......aaaagbbbbccccccddddddddddddmccccccbbbbaaaa......",".....aaaabbbbjcccclddddddddddddddddllccccbbbbaaaa.....",".....aaabbbbcccchddddddeeeeeeeendddddhmcccbbbbaaaa....","....aaaabbbjcccddddddeeeeeeeeeeeeddddddccccbbbgaaao...","....aaabbbbcccdddddeeeeeeeeeeeeeeeedddddccccbbbaaaa...","...aaabbbbcccddddneeeeeefffffffeeeeeeddddccccbbbaaaa..","...aaabbbbccdddddeeeeefffffffffffeeeeeddddcccbbbaaaa..","..aaabbbbcccdddneeeeffffffffffffffeeeeedddccccbbbaaaa.","..aaabbbjcchddkeeeeffffffffffffffffieeeedddcccbbbaaao.",".oaaabbbcccdddeeeeffff..........fffffeeedddhccjbbbaaa.",".aaagbbcccmdddeeeffff............fffffeeddddcccbbbaaa.",".aaagbbcccdddeeeefff..............ffffeeeddddccbbbaaa.",".aaagbbcccdddeeefff................fffieeedddccbbbaaa.","aaaabbbcccddeeeefff................ffffeeedddccbbbbaaa","aaaabbcccdddeeefff..................fffieedddhccbbbaaa","aaaabbcccddkeeefff..................fffieeeddhccbbbaaa","aaagbbcccddkeeefff...................ffieeeddhccbbbaaa","aaagbbcccddkeeefff...................ffieeeddhccbbbaaa","aaagbbcccddkeeefff...................ffieeeddhccbbbaaa","aaaabbcccddkeeefff...................ffieeeddhccbbbaaa"]}};
+
+function criarCanvasDeMapa(sprite) {
+  const c = document.createElement("canvas");
+  c.width = sprite.largura;
+  c.height = sprite.altura;
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = false;
+  const cores = sprite.cores;
+  const mapa = sprite.mapa;
+  for (let row = 0; row < mapa.length; row++) {
+    const line = mapa[row];
+    for (let col = 0; col < line.length; col++) {
+      const ch = line[col];
+      if (ch === "." || !cores[ch]) continue;
+      x.fillStyle = cores[ch];
+      x.fillRect(col, row, 1, 1);
+    }
+  }
+  return c;
+}
+
+const SPRITE_IMG = {
+  parado: criarCanvasDeMapa(SPRITES.parado),
+  correndo: criarCanvasDeMapa(SPRITES.correndo),
+  dash: criarCanvasDeMapa(SPRITES.dash),
+  pulando: criarCanvasDeMapa(SPRITES.pulando),
+  melancia: criarCanvasDeMapa(SPRITES.melancia),
+  moeda: criarCanvasDeMapa(SPRITES.moeda),
+  espinho: criarCanvasDeMapa(SPRITES.espinho),
+  coracao: criarCanvasDeMapa(SPRITES.coracao),
+  nuvem: criarCanvasDeMapa(SPRITES.nuvem),
+  sol: criarCanvasDeMapa(SPRITES.sol),
+  arco_iris: criarCanvasDeMapa(SPRITES.arco_iris),
+};
+const UNICORNS = [
+  {
+    id: "fofo",
+    name: "Nuvem Mel",
+    tag: "Fofo",
+    accent: "#bae6fd",
+    glow: "rgba(186, 230, 253, 0.55)",
+    recolor: false,
+    trail: ["#67e8f9", "#ff9ec4", "#ffd447", "#4ade80"],
+  },
+  {
+    id: "gotico",
+    name: "Sombra Lua",
+    tag: "Gótico",
+    accent: "#c084fc",
+    glow: "rgba(192, 132, 252, 0.55)",
+    recolor: true,
+    body: "#6b5b7b",
+    shade: "#4a3860",
+    mane: "#9333ea",
+    dark: "#2b163f",
+    line: "#c084fc",
+    trail: ["#a855f7", "#e11d48", "#f3e8ff", "#4c1d95"],
+  },
+  {
+    id: "gamer",
+    name: "Pixel Byte",
+    tag: "Gamer",
+    accent: "#4ade80",
+    glow: "rgba(74, 222, 128, 0.55)",
+    recolor: true,
+    body: "#22d3ee",
+    shade: "#0e7490",
+    mane: "#4ade80",
+    dark: "#1e1b4b",
+    line: "#86efac",
+    trail: ["#22d3ee", "#4ade80", "#facc15", "#f472b6"],
+  },
+  {
+    id: "patricinha",
+    name: "Glitter Rosa",
+    tag: "Patricinha",
+    accent: "#f472b6",
+    glow: "rgba(244, 114, 182, 0.55)",
+    recolor: true,
+    body: "#fbcfe8",
+    shade: "#f472b6",
+    mane: "#db2777",
+    dark: "#831843",
+    line: "#fef08a",
+    trail: ["#f472b6", "#fef08a", "#ffffff", "#fb7185"],
+  },
+  {
+    id: "otaku",
+    name: "Sakura Star",
+    tag: "Otaku",
+    accent: "#fca5a5",
+    glow: "rgba(252, 165, 165, 0.55)",
+    recolor: true,
+    body: "#ffe4e6",
+    shade: "#c4b5fd",
+    mane: "#fb7185",
+    dark: "#5b21b6",
+    line: "#fda4af",
+    trail: ["#fda4af", "#c4b5fd", "#fde68a", "#f472b6"],
+  },
+];
+
+// Classifica cada cor do sprite para recolorir SOMENTE o unicórnio (preserva a personagem!)
+function classifyUnicornHex(hex, pose) {
+  const map = {
+    parado: {
+      body: ["#F4FBFB"],
+      shade: ["#BBD4E2"],
+      mane: ["#8A94AE", "#6A709B", "#ACB2BE"],
+      dark: ["#4D4C6A"],
+      line: [],
+    },
+    correndo: {
+      body: ["#F4FCFB", "#EAEED7"],
+      shade: ["#B6D0DC"],
+      mane: ["#8C96AF", "#766E9A"],
+      dark: ["#4E5054"],
+      line: [],
+    },
+    dash: {
+      body: ["#F4FBFB", "#D5DEDE"],
+      shade: ["#B4CBD8"],
+      mane: ["#8A9CA8", "#726F7E"],
+      dark: ["#4D4B69"],
+      line: ["#88DFDD"],
+    },
+    pulando: {
+      body: ["#F4FBFB", "#D6E8EC"],
+      shade: ["#B8D0DE"],
+      mane: ["#9AA6BC", "#6C7682"],
+      dark: ["#4D4D54"],
+      line: [],
+    },
+  };
+  const h = hex.toUpperCase();
+  const m = map[pose] || {};
+  if (m.body && m.body.includes(h)) return "body";
+  if (m.shade && m.shade.includes(h)) return "shade";
+  if (m.mane && m.mane.includes(h)) return "mane";
+  if (m.dark && m.dark.includes(h)) return "dark";
+  if (m.line && m.line.includes(h)) return "line";
+  return null;
+}
+
+const UNICORN_CACHE = {};
+function getUnicornPoseCanvas(unicornId, pose) {
+  const key = unicornId + "_" + pose;
+  if (UNICORN_CACHE[key]) return UNICORN_CACHE[key];
+  const u = UNICORNS.find(item => item.id === unicornId) || UNICORNS[0];
+  if (!u.recolor) {
+    UNICORN_CACHE[key] = SPRITE_IMG[pose];
+    return UNICORN_CACHE[key];
+  }
+  const sp = SPRITES[pose];
+  const c = document.createElement("canvas");
+  c.width = sp.largura;
+  c.height = sp.altura;
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = false;
+  const remapped = {};
+  for (const [k, hex] of Object.entries(sp.cores)) {
+    const role = classifyUnicornHex(hex, pose);
+    remapped[k] = role && u[role] ? u[role] : hex;
+  }
+  for (let row = 0; row < sp.mapa.length; row++) {
+    const line = sp.mapa[row];
+    for (let col = 0; col < line.length; col++) {
+      const ch = line[col];
+      if (ch === "." || !remapped[ch]) continue;
+      x.fillStyle = remapped[ch];
+      x.fillRect(col, row, 1, 1);
+    }
+  }
+  UNICORN_CACHE[key] = c;
+  return c;
+}
+
+let selectedUnicornId = "fofo";
+function getActiveUnicorn() {
+  return UNICORNS.find(u => u.id === selectedUnicornId) || UNICORNS[0];
+}
+
+const HEART_DATA_URL = SPRITE_IMG.coracao.toDataURL();
+const MELON_DATA_URL = SPRITE_IMG.melancia.toDataURL();
+const COIN_DATA_URL = SPRITE_IMG.moeda.toDataURL();
+
+// === AUDIO SINTETIZADO (WEB AUDIO API) ===
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+  unlock() {
+    if (this.muted) return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+  tone(freq, endFreq, dur, type = "square", gain = 0.08, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+    }
+    g.gain.setValueAtTime(gain, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
+  jump(isDouble = false) {
+    if (isDouble) {
+      this.tone(420, 780, 0.14, "triangle", 0.11);
+      this.tone(620, 980, 0.1, "square", 0.05, 0.03);
+    } else {
+      this.tone(260, 560, 0.13, "square", 0.07);
+    }
+  }
+  dash() {
+    this.tone(720, 200, 0.16, "sawtooth", 0.07);
+    this.tone(520, 980, 0.12, "triangle", 0.08, 0.02);
+  }
+  coin() {
+    this.tone(988, 1318, 0.08, "square", 0.06);
+    this.tone(1318, 1568, 0.1, "square", 0.05, 0.055);
+  }
+  smash(combo = 1) {
+    const boost = Math.min(combo * 55, 360);
+    this.tone(180 + boost * 0.2, 65, 0.14, "sawtooth", 0.12);
+    this.tone(480 + boost, 920 + boost, 0.11, "square", 0.06, 0.01);
+    this.tone(720 + boost, 1280 + boost, 0.09, "triangle", 0.08, 0.04);
+  }
+  bump() {
+    this.tone(200, 90, 0.12, "sawtooth", 0.08);
+  }
+  hurt() {
+    this.tone(300, 110, 0.22, "sawtooth", 0.11);
+    this.tone(160, 75, 0.28, "square", 0.07, 0.08);
+  }
+  over() {
+    this.tone(440, 392, 0.16, "triangle", 0.1, 0);
+    this.tone(392, 330, 0.16, "triangle", 0.1, 0.15);
+    this.tone(330, 220, 0.36, "triangle", 0.11, 0.30);
+  }
+}
+const sfx = new SoundFX();
+
+// === CONFIG & ESTADO ===
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let viewW = 960;
+let viewH = 540;
+let dpr = 1;
+
+function resizeCanvas() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.parentElement.getBoundingClientRect();
+  viewW = Math.max(320, Math.floor(rect.width));
+  viewH = Math.max(360, Math.floor(rect.height));
+  canvas.width = Math.floor(viewW * dpr);
+  canvas.height = Math.floor(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  PLAYER_SCALE = viewW < 520 ? 1.18 : 1.45;
+  updateMobileHint();
+}
+window.addEventListener("resize", resizeCanvas);
+
+// Persistência segura
+function loadStorage(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : JSON.parse(v);
+  } catch { return fallback; }
+}
+function saveStorage(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+let bestScore = loadStorage("melancia_dash_best", 0);
+let totalBankCoins = loadStorage("melancia_dash_bank", 0);
+
+// UI Refs
+const uiScore = document.getElementById("ui-score");
+const uiCoins = document.getElementById("ui-coins");
+const uiCombo = document.getElementById("ui-combo");
+const uiComboVal = document.getElementById("ui-combo-val");
+const uiHearts = document.getElementById("ui-hearts");
+const uiDashFill = document.getElementById("ui-dash-fill");
+const btnJump = document.getElementById("btn-jump");
+const btnDash = document.getElementById("btn-dash");
+const btnMute = document.getElementById("btn-mute");
+const btnPause = document.getElementById("btn-pause");
+const screenStart = document.getElementById("screen-start");
+const screenPause = document.getElementById("screen-pause");
+const screenOver = document.getElementById("screen-over");
+
+function updateStartRecord() {
+  document.getElementById("start-record").textContent =
+    `Recorde: ${bestScore.toLocaleString("pt-BR")} pts • Cofre: ${totalBankCoins.toLocaleString("pt-BR")} moedas`;
+}
+updateStartRecord();
+
+// Constantes do jogo (mundo virtual escalável pela altura)
+const GRAVITY = 1950;
+const JUMP_VEL = -710;
+const DOUBLE_JUMP_VEL = -650;
+const DASH_DURATION = 0.24;
+const DASH_COOLDOWN = 0.52;
+const DASH_SPEED_BONUS = 360;
+let PLAYER_SCALE = 1.45; // crisp pixel blocks (ajustado em telas estreitas)
+function haptic(ms = 12) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch {}
+}
+
+let state = "start"; // start | playing | paused | over
+let rafId = null;
+let lastTime = 0;
+let worldTime = 0;
+let hitstop = 0;
+let shakeTime = 0;
+let shakeMag = 0;
+
+let score = 0;
+let distance = 0;
+let coins = 0;
+let melonsSmashed = 0;
+let lives = 3;
+let combo = 0;
+let comboTimer = 0;
+let scrollSpeed = 300;
+
+const player = {
+  x: 150,
+  y: 260,
+  vx: 0,
+  vy: 0,
+  w: 44,
+  h: 56,
+  grounded: false,
+  coyote: 0,
+  jumpBuffer: 0,
+  jumpsLeft: 2,
+  dashTimer: 0,
+  dashCooldown: 0,
+  airDashReady: true,
+  invuln: 0,
+  bumpTimer: 0,
+  runAnim: 0,
+};
+
+let platforms = [];
+let melons = [];
+let coinsArr = [];
+let spikes = [];
+let particles = [];
+let floaters = [];
+let trails = [];
+let clouds = [];
+let stars = [];
+let petals = [];
+
+// === CENÁRIO PARALLAX ===
+function initScenery() {
+  clouds = [];
+  for (let i = 0; i < 10; i++) {
+    clouds.push({
+      x: Math.random() * 1400,
+      y: 40 + Math.random() * 240,
+      w: 60 + Math.floor(Math.random() * 80),
+      h: 22 + Math.floor(Math.random() * 18),
+      speed: 18 + Math.random() * 34,
+      layer: Math.random() > 0.5 ? 1 : 0,
+    });
+  }
+  stars = [];
+  for (let i = 0; i < 55; i++) {
+    stars.push({
+      x: Math.random() * 1600,
+      y: Math.random() * 380,
+      s: Math.random() > 0.7 ? 3 : 2,
+      tw: Math.random() * Math.PI * 2,
+    });
+  }
+  petals = [];
+  for (let i = 0; i < 20; i++) {
+    petals.push({
+      x: Math.random() * 1400,
+      y: Math.random() * 600,
+      vx: -40 - Math.random() * 60,
+      vy: 18 + Math.random() * 30,
+      c: Math.random() > 0.5 ? "#ffb7d5" : "#ffe4f1",
+    });
+  }
+}
+
+// === GERADOR DE PLATAFORMAS, MELANCIAS, MOEDAS E ESPINHOS ===
+function groundBaseY() {
+  return Math.min(viewH - 86, Math.max(210, viewH * 0.74));
+}
+
+function addPlatform(x, y, w, style = "pink") {
+  platforms.push({ x, y, w, h: 42, style });
+}
+
+function spawnMelon(x, y, big = true) {
+  melons.push({
+    x, y,
+    r: big ? 26 : 19,
+    big,
+    bob: Math.random() * Math.PI * 2,
+    alive: true,
+  });
+}
+
+function spawnCoinArc(startX, baseY, count, arcHeight = 80, spacing = 42) {
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const arcY = Math.sin(t * Math.PI) * arcHeight;
+    coinsArr.push({
+      x: startX + i * spacing,
+      y: baseY - arcY,
+      r: 11,
+      bob: i * 0.45,
+      alive: true,
+    });
+  }
+}
+
+function spawnSpike(x, y, count = 1) {
+  spikes.push({
+    x, y,
+    w: count * 38,
+    h: 34,
+    count,
+  });
+}
+
+function generateNextPlatform() {
+  const last = platforms[platforms.length - 1];
+  const baseY = groundBaseY();
+  const minGap = 95 + Math.min(85, score * 0.015);
+  const maxGap = 170 + Math.min(110, score * 0.02);
+  const gap = minGap + Math.random() * (maxGap - minGap);
+  const nx = last ? last.x + last.w + gap : 0;
+
+  // Variação suave de altura
+  const deltaY = (Math.random() - 0.48) * 145;
+  let ny = (last ? last.y : baseY) + deltaY;
+  ny = Math.max(Math.max(150, baseY - 190), Math.min(baseY + 25, ny));
+
+  const nw = 240 + Math.random() * 290;
+  const styles = ["pink", "mint", "gold"];
+  const style = styles[Math.floor(Math.random() * styles.length)];
+  addPlatform(nx, ny, nw, style);
+
+  // Moedas sobre o vão (arco de salto convidativo)
+  if (last && Math.random() < 0.72) {
+    const midY = Math.min(last.y, ny) - 36;
+    spawnCoinArc(last.x + last.w + 22, midY, 3, 46, Math.max(32, (gap - 44) / 2));
+  }
+
+  // Padrões dentro da plataforma
+  const roll = Math.random();
+  if (roll < 0.46) {
+    // Melancia gigante pronta para ser estourada no dash!
+    const mx = nx + nw * (0.45 + Math.random() * 0.25);
+    spawnMelon(mx, ny - 30, true);
+    if (Math.random() < 0.55) {
+      spawnCoinArc(nx + 42, ny - 38, 3, 28, 36);
+    }
+  } else if (roll < 0.74 && nw > 290) {
+    // Espinho + melancia alta (pula o espinho e dá dash na melancia!)
+    spawnSpike(nx + 95, ny, Math.random() < 0.35 ? 2 : 1);
+    spawnMelon(nx + nw - 75, ny - 76, true);
+  } else {
+    // Dupla de melancias em linha (combo de dash!)
+    if (nw > 340) {
+      spawnMelon(nx + 100, ny - 30, false);
+      spawnMelon(nx + nw - 95, ny - 30, true);
+    } else {
+      spawnCoinArc(nx + 50, ny - 44, 4, 42, 42);
+    }
+  }
+
+  // Plataforma aérea bônus opcional
+  if (Math.random() < 0.38 && ny > 250) {
+    const ay = ny - 135;
+    const aw = 145 + Math.random() * 90;
+    const ax = nx + nw * 0.25;
+    addPlatform(ax, ay, aw, "gold");
+    spawnMelon(ax + aw * 0.5, ay - 30, true);
+    spawnCoinArc(ax + 24, ay - 34, 3, 26, 36);
+  }
+}
+
+// === PARTÍCULAS E TEXTOS FLUTUANTES ===
+function spawnParticles(x, y, count, colors, speed = 260, size = 6, gravity = 720) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = (0.35 + Math.random() * 0.9) * speed;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 90,
+      size: size * (0.65 + Math.random() * 0.7),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 0.35 + Math.random() * 0.42,
+      maxLife: 0.77,
+      gravity,
+    });
+  }
+}
+
+function spawnFloater(x, y, text, color = "#fff6c2") {
+  floaters.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+}
+
+// === REINICIAR JOGO ===
+function resetGame() {
+  score = 0;
+  distance = 0;
+  coins = 0;
+  melonsSmashed = 0;
+  lives = 3;
+  combo = 0;
+  comboTimer = 0;
+  scrollSpeed = 305;
+  hitstop = 0;
+  shakeTime = 0;
+
+  platforms = [];
+  melons = [];
+  coinsArr = [];
+  spikes = [];
+  particles = [];
+  floaters = [];
+  trails = [];
+
+  const by = groundBaseY();
+  addPlatform(-40, by, Math.max(760, viewW * 0.85), "pink");
+  spawnMelon(520, by - 30, true);
+  spawnCoinArc(280, by - 46, 3, 30, 38);
+
+  player.x = Math.min(180, Math.max(92, viewW * 0.18));
+  player.y = by - player.h;
+  player.vy = 0;
+  player.grounded = true;
+  player.coyote = 0.1;
+  player.jumpBuffer = 0;
+  player.jumpsLeft = 2;
+  player.dashTimer = 0;
+  player.dashCooldown = 0;
+  player.airDashReady = true;
+  player.invuln = 0;
+  player.bumpTimer = 0;
+
+  while (platforms[platforms.length - 1].x + platforms[platforms.length - 1].w < viewW + 900) {
+    generateNextPlatform();
+  }
+  updateHUD();
+}
+
+function updateHUD() {
+  uiScore.textContent = Math.floor(score).toLocaleString("pt-BR");
+  uiCoins.textContent = coins.toLocaleString("pt-BR");
+
+  if (combo >= 2 && comboTimer > 0) {
+    uiCombo.classList.add("active");
+    uiComboVal.textContent = `x${combo}`;
+  } else {
+    uiCombo.classList.remove("active");
+  }
+
+  let hHtml = "";
+  for (let i = 0; i < 3; i++) {
+    const cls = i < lives ? "" : "heart-lost";
+    hHtml += `<img src="${HEART_DATA_URL}" alt="vida" class="${cls}" style="width:22px;height:20px;image-rendering:pixelated;">`;
+  }
+  uiHearts.innerHTML = hHtml;
+
+  const readyRatio = player.dashTimer > 0 ? 1 : (1 - Math.max(0, player.dashCooldown) / DASH_COOLDOWN);
+  uiDashFill.style.width = `${Math.round(readyRatio * 100)}%`;
+  btnDash.classList.toggle("cooldown", player.dashCooldown > 0 && player.dashTimer <= 0);
+}
+
+// === AÇÕES DO JOGADOR ===
+function triggerJump() {
+  sfx.unlock();
+  if (state !== "playing") return;
+  player.jumpBuffer = 0.13;
+}
+
+function triggerDash() {
+  sfx.unlock();
+  if (state !== "playing") return;
+  if (player.dashTimer > 0 || player.dashCooldown > 0) return;
+  if (!player.grounded && !player.airDashReady) return;
+
+  player.dashTimer = DASH_DURATION;
+  player.dashCooldown = DASH_COOLDOWN;
+  player.vy = 0;
+  if (!player.grounded) player.airDashReady = false;
+  sfx.dash(); haptic(18);
+  shakeTime = 0.08;
+  shakeMag = 4;
+  spawnParticles(player.x + 10, player.y + 30, 12, getActiveUnicorn().trail, 220, 6, 120);
+}
+
+function loseLife(reason) {
+  if (player.invuln > 0) return;
+  lives -= 1;
+  combo = 0;
+  comboTimer = 0;
+  shakeTime = 0.25;
+  shakeMag = 9;
+  sfx.hurt();
+  spawnParticles(player.x + 24, player.y + 24, 18, ["#ff4d7d", "#ffffff", "#ffd447"], 260, 7, 520);
+
+  if (lives <= 0) {
+    gameOver();
+    return;
+  }
+
+  player.invuln = 1.65;
+  player.dashTimer = 0;
+  player.dashCooldown = 0;
+  player.airDashReady = true;
+
+  if (reason === "fall") {
+    // Resgate nas nuvens sobre a próxima plataforma segura
+    const safePlat = platforms.find(p => p.x + p.w > player.x + 40 && p.x < player.x + 450);
+    const by = safePlat ? safePlat.y : groundBaseY();
+    if (!safePlat) {
+      addPlatform(player.x - 40, by, 300, "pink");
+    }
+    player.y = by - player.h - 24;
+    player.vy = -180;
+    spawnFloater(player.x + 20, player.y, "RESGATE! ☁️", "#67e8f9");
+  } else {
+    player.vy = -340;
+    spawnFloater(player.x + 20, player.y, "AI! -1 ❤️", "#ff9ec4");
+  }
+  updateHUD();
+}
+
+function gameOver() {
+  state = "over";
+  sfx.over();
+  const finalScore = Math.floor(score);
+  const isNewRecord = finalScore > bestScore;
+  if (isNewRecord) {
+    bestScore = finalScore;
+    saveStorage("melancia_dash_best", bestScore);
+  }
+  totalBankCoins += coins;
+  saveStorage("melancia_dash_bank", totalBankCoins);
+  updateStartRecord();
+
+  document.getElementById("over-title").textContent = isNewRecord ? "NOVO RECORDE! 🏆" : "BOA CORRIDA!";
+  document.getElementById("over-score").textContent = finalScore.toLocaleString("pt-BR");
+  document.getElementById("over-melons").textContent = melonsSmashed.toLocaleString("pt-BR");
+  document.getElementById("over-coins").textContent = coins.toLocaleString("pt-BR");
+  document.getElementById("over-record").textContent = `Recorde: ${bestScore.toLocaleString("pt-BR")} pts • Cofre: ${totalBankCoins.toLocaleString("pt-BR")} moedas`;
+  screenOver.classList.remove("hidden");
+  updateHUD();
+}
+
+// === UPDATE LOOP ===
+function update(dt) {
+  worldTime += dt;
+
+  // Nuvens / estrelas / pétalas sempre animam suavemente
+  for (const c of clouds) {
+    c.x -= (c.speed + (state === "playing" ? scrollSpeed * (c.layer ? 0.12 : 0.06) : 8)) * dt;
+    if (c.x + c.w < -40) {
+      c.x = viewW + 60 + Math.random() * 200;
+      c.y = 36 + Math.random() * 240;
+    }
+  }
+  for (const p of petals) {
+    p.x += (p.vx - (state === "playing" ? scrollSpeed * 0.25 : 0)) * dt;
+    p.y += p.vy * dt;
+    if (p.x < -20 || p.y > viewH + 20) {
+      p.x = viewW + Math.random() * 220;
+      p.y = Math.random() * (viewH * 0.5);
+    }
+  }
+
+  if (state !== "playing") return;
+
+  if (hitstop > 0) {
+    hitstop -= dt;
+    return;
+  }
+
+  if (shakeTime > 0) shakeTime -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.bumpTimer > 0) player.bumpTimer -= dt;
+  if (comboTimer > 0) {
+    comboTimer -= dt;
+    if (comboTimer <= 0) combo = 0;
+  }
+
+  // Velocidade aumenta gradualmente
+  scrollSpeed = Math.min(540, 305 + distance * 0.011);
+  const currentSpeed = scrollSpeed + (player.dashTimer > 0 ? DASH_SPEED_BONUS : 0) - (player.bumpTimer > 0 ? 110 : 0);
+
+  distance += currentSpeed * dt;
+  score += currentSpeed * dt * 0.045;
+
+  // Dash timer & cooldown
+  if (player.dashTimer > 0) {
+    player.dashTimer -= dt;
+    // Rastro arco-íris/ciano no dash
+    trails.push({
+      x: player.x,
+      y: player.y,
+      pose: "dash",
+      life: 0.22,
+      maxLife: 0.22,
+      color: getActiveUnicorn().trail[Math.floor(worldTime * 30) % 4],
+    });
+  } else if (player.dashCooldown > 0) {
+    player.dashCooldown -= dt;
+  }
+
+  // Move mundo
+  const dx = currentSpeed * dt;
+  for (const p of platforms) p.x -= dx;
+  for (const m of melons) m.x -= dx;
+  for (const c of coinsArr) c.x -= dx;
+  for (const s of spikes) s.x -= dx;
+
+  // Remove fora da tela e gera mais
+  platforms = platforms.filter(p => p.x + p.w > -180);
+  melons = melons.filter(m => m.alive && m.x + m.r > -120);
+  coinsArr = coinsArr.filter(c => c.alive && c.x + c.r > -80);
+  spikes = spikes.filter(s => s.x + s.w > -100);
+
+  while (platforms.length > 0 && platforms[platforms.length - 1].x + platforms[platforms.length - 1].w < viewW + 900) {
+    generateNextPlatform();
+  }
+
+  // Física vertical
+  const prevBottom = player.y + player.h;
+  if (player.dashTimer > 0) {
+    player.vy = 0;
+  } else {
+    player.vy += GRAVITY * dt;
+  }
+  player.y += player.vy * dt;
+
+  // Coyote time & Jump buffer
+  if (player.grounded) {
+    player.coyote = 0.1;
+  } else {
+    player.coyote = Math.max(0, player.coyote - dt);
+  }
+  if (player.jumpBuffer > 0) {
+    player.jumpBuffer -= dt;
+    if (player.coyote > 0) {
+      player.vy = JUMP_VEL;
+      player.grounded = false;
+      player.coyote = 0;
+      player.jumpsLeft = 1;
+      player.jumpBuffer = 0;
+      player.dashTimer = 0;
+      sfx.jump(false); haptic(10);
+      spawnParticles(player.x + 22, player.y + player.h, 8, ["#ffffff", "#ffd4e3", "#bae6fd"], 140, 5, 220);
+    } else if (player.jumpsLeft > 0) {
+      player.vy = DOUBLE_JUMP_VEL;
+      player.jumpsLeft -= 1;
+      player.jumpBuffer = 0;
+      player.dashTimer = 0;
+      sfx.jump(true); haptic(14);
+      spawnParticles(player.x + 24, player.y + player.h - 4, 10, getActiveUnicorn().trail, 180, 5, 140);
+    }
+  }
+
+  // Colisão com plataformas (somente caindo de cima)
+  player.grounded = false;
+  const footL = player.x + 12;
+  const footR = player.x + player.w - 8;
+  for (const p of platforms) {
+    if (footR > p.x && footL < p.x + p.w) {
+      if (player.vy >= 0 && prevBottom <= p.y + 18 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+        player.jumpsLeft = 2;
+        player.airDashReady = true;
+        break;
+      }
+    }
+  }
+
+  // Poeirinha dos cascos correndo
+  if (player.grounded) {
+    player.runAnim += dt * 12;
+    if (Math.random() < 0.35) {
+      particles.push({
+        x: player.x + 8,
+        y: player.y + player.h - 2,
+        vx: -80 - Math.random() * 60,
+        vy: -20 - Math.random() * 35,
+        size: 5,
+        color: "rgba(255,255,255,0.8)",
+        life: 0.25,
+        maxLife: 0.25,
+        gravity: 0,
+      });
+    }
+  }
+
+  // Colisão com moedas
+  const pcx = player.x + player.w * 0.5;
+  const pcy = player.y + player.h * 0.5;
+  for (const c of coinsArr) {
+    if (!c.alive) continue;
+    const dist = Math.hypot(pcx - c.x, pcy - c.y);
+    if (dist < c.r + 30) {
+      c.alive = false;
+      coins += 1;
+      score += 15;
+      sfx.coin();
+      spawnParticles(c.x, c.y, 7, ["#ffd447", "#fff6c2", "#ffffff"], 150, 4, 180);
+    }
+  }
+
+  // Colisão com melancias (DASH quebra e dá bônus!)
+  for (const m of melons) {
+    if (!m.alive) continue;
+    const dist = Math.hypot(pcx - m.x, pcy - m.y);
+    if (dist < m.r + 28) {
+      if (player.dashTimer > 0) {
+        // QUEBROU A MELANCIA!
+        m.alive = false;
+        melonsSmashed += 1;
+        combo += 1;
+        comboTimer = 2.6;
+        const pts = (m.big ? 60 : 40) * Math.min(combo, 8);
+        const bonusCoins = m.big ? 3 : 2;
+        score += pts;
+        coins += bonusCoins;
+        // Reseta air-dash para encadear combos!
+        player.airDashReady = true;
+        player.dashCooldown = Math.min(player.dashCooldown, 0.12);
+        hitstop = 0.042;
+        shakeTime = 0.16;
+        shakeMag = 7;
+        sfx.smash(combo); haptic([16, 18, 22]);
+        // Explosão suculenta de melancia (verde casca, vermelho polpa, preto semente!)
+        spawnParticles(m.x, m.y, 16, ["#ff3b6b", "#ff6b8f", "#ff2052"], 320, 7, 680);
+        spawnParticles(m.x, m.y, 9, ["#22c55e", "#4ade80", "#166534"], 260, 7, 740);
+        spawnParticles(m.x, m.y, 6, ["#1a1025"], 290, 4, 700);
+        spawnFloater(m.x, m.y - 18, `+${pts} 🍉 +${bonusCoins}`, "#ffe66d");
+      } else if (player.bumpTimer <= 0) {
+        // Sem dash: quica e avisa para usar DASH!
+        player.bumpTimer = 0.35;
+        player.vy = -260;
+        sfx.bump();
+        spawnParticles(m.x, m.y, 6, ["#4ade80", "#ffffff"], 120, 4, 240);
+        spawnFloater(m.x, m.y - 24, "USE DASH! →", "#67e8f9");
+      }
+    }
+  }
+
+  // Colisão com espinhos
+  if (player.invuln <= 0 && player.dashTimer <= 0) {
+    for (const s of spikes) {
+      if (
+        player.x + player.w - 10 > s.x + 4 &&
+        player.x + 12 < s.x + s.w - 4 &&
+        player.y + player.h > s.y - s.h + 4 &&
+        player.y < s.y
+      ) {
+        loseLife("spike");
+        break;
+      }
+    }
+  }
+
+  // Queda
+  if (player.y > viewH + 80) {
+    loseLife("fall");
+  }
+
+  // Atualiza partículas, rastros e textos flutuantes
+  for (const pt of particles) {
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += pt.gravity * dt;
+    pt.life -= dt;
+  }
+  particles = particles.filter(pt => pt.life > 0);
+
+  for (const tr of trails) {
+    tr.x -= dx * 0.45;
+    tr.life -= dt;
+  }
+  trails = trails.filter(tr => tr.life > 0);
+
+  for (const fl of floaters) {
+    fl.y -= 54 * dt;
+    fl.life -= dt;
+  }
+  floaters = floaters.filter(fl => fl.life > 0);
+
+  updateHUD();
+}
+
+// === RENDER ===
+function getSkyPalette() {
+  // Muda o clima do céu suavemente conforme a pontuação
+  const cycle = (score / 1800) % 3;
+  if (cycle < 1) {
+    return { top: "#2e1065", mid: "#9d174d", bot: "#fda4af", starAlpha: 0.35 }; // Crepúsculo doce
+  } else if (cycle < 2) {
+    return { top: "#1d4ed8", mid: "#818cf8", bot: "#fde68a", starAlpha: 0.15 }; // Manhã mágica
+  }
+  return { top: "#0f172a", mid: "#4c1d95", bot: "#c026d3", starAlpha: 0.85 }; // Noite estrelada
+}
+
+function drawBackground() {
+  const pal = getSkyPalette();
+  const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+  grad.addColorStop(0, pal.top);
+  grad.addColorStop(0.58, pal.mid);
+  grad.addColorStop(1, pal.bot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  // Estrelinhas em pixel
+  ctx.fillStyle = "#fff";
+  for (const st of stars) {
+    const alpha = pal.starAlpha * (0.45 + 0.55 * Math.sin(worldTime * 3 + st.tw));
+    ctx.globalAlpha = alpha;
+    ctx.fillRect(Math.floor(st.x % viewW), Math.floor(st.y), st.s, st.s);
+  }
+  ctx.globalAlpha = 1;
+
+  // Arco-íris fofo em pixel art (JSON sprite)
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  const rbScale = Math.max(3, Math.min(6, viewW / 180));
+  const rbW = Math.round(SPRITES.arco_iris.largura * rbScale);
+  const rbH = Math.round(SPRITES.arco_iris.altura * rbScale);
+  ctx.drawImage(SPRITE_IMG.arco_iris, Math.floor(viewW * 0.44), Math.floor(viewH - rbH - 36), rbW, rbH);
+  ctx.restore();
+
+  // Sol fofo em pixel art (JSON sprite) com pulsação suave
+  const sunScale = Math.max(1.8, Math.min(2.6, viewW / 380)) * (1 + Math.sin(worldTime * 2.2) * 0.03);
+  const sunW = Math.round(SPRITES.sol.largura * sunScale);
+  const sunH = Math.round(SPRITES.sol.altura * sunScale);
+  ctx.drawImage(SPRITE_IMG.sol, Math.floor(viewW * 0.82 - sunW / 2), Math.floor(viewH * 0.20 - sunH / 2), sunW, sunH);
+
+  // Nuvens fofas em pixel art (JSON sprite)
+  const cloudImg = SPRITE_IMG.nuvem;
+  for (const c of clouds) {
+    ctx.save();
+    ctx.globalAlpha = c.layer ? 0.88 : 0.48;
+    const scale = c.layer ? 2.6 : 1.9;
+    const cw = Math.round(SPRITES.nuvem.largura * scale);
+    const ch = Math.round(SPRITES.nuvem.altura * scale);
+    ctx.drawImage(cloudImg, Math.floor(c.x), Math.floor(c.y), cw, ch);
+    ctx.restore();
+  }
+
+  // Pétalas de cerejeira flutuando
+  for (const p of petals) {
+    ctx.fillStyle = p.c;
+    ctx.fillRect(Math.floor(p.x), Math.floor(p.y), 5, 4);
+  }
+}
+
+function drawPlatform(p) {
+  const x = Math.floor(p.x);
+  const y = Math.floor(p.y);
+  const w = Math.floor(p.w);
+  const themes = {
+    pink: { top: "#ff7eb3", hi: "#ffd1e6", body: "#5b2166", dark: "#341140" },
+    mint: { top: "#4ade80", hi: "#bbf7d0", body: "#1f4e5f", dark: "#122f3b" },
+    gold: { top: "#fbbf24", hi: "#fef08a", body: "#6b2b5e", dark: "#3e1636" },
+  };
+  const t = themes[p.style] || themes.pink;
+
+  // Corpo flutuante
+  ctx.fillStyle = t.dark;
+  ctx.fillRect(x + 4, y + 14, w - 8, 34);
+  ctx.fillStyle = t.body;
+  ctx.fillRect(x + 8, y + 14, w - 16, 26);
+
+  // Detalhes de tijolo pixel
+  ctx.fillStyle = t.dark;
+  for (let bx = x + 18; bx < x + w - 22; bx += 32) {
+    ctx.fillRect(bx, y + 20, 14, 6);
+    ctx.fillRect(bx + 12, y + 30, 12, 6);
+  }
+
+  // Base em nuvem/borda inferior arredondada em pixel
+  ctx.fillStyle = t.dark;
+  ctx.fillRect(x + 16, y + 46, w - 32, 6);
+
+  // Topo fofo colorido (graminha/cobertura)
+  ctx.fillStyle = "#180a28";
+  ctx.fillRect(x - 2, y - 2, w + 4, 18);
+  ctx.fillStyle = t.top;
+  ctx.fillRect(x, y, w, 14);
+  ctx.fillStyle = t.hi;
+  ctx.fillRect(x + 4, y + 2, w - 8, 5);
+
+  // Dentinhos fofos pendurados na borda
+  ctx.fillStyle = t.top;
+  for (let dx = x + 8; dx < x + w - 14; dx += 20) {
+    ctx.fillRect(dx, y + 12, 10, 5);
+  }
+}
+
+function drawMelon(m) {
+  const mx = Math.floor(m.x);
+  const my = Math.floor(m.y + Math.sin(worldTime * 4 + m.bob) * 4);
+  const r = m.r;
+  const img = SPRITE_IMG.melancia;
+  const sp = SPRITES.melancia;
+  const scale = m.big ? 2.05 : 1.55;
+  const dw = Math.round(sp.largura * scale);
+  const dh = Math.round(sp.altura * scale);
+
+  // Brilho suave atrás da melancia
+  ctx.fillStyle = "rgba(255, 230, 109, 0.26)";
+  ctx.beginPath();
+  ctx.arc(mx, my + 4, r + 8 + Math.sin(worldTime * 6) * 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.drawImage(img, Math.floor(mx - dw / 2), Math.floor(my - dh / 2 - 2), dw, dh);
+}
+
+function drawCoin(c) {
+  const cx = Math.floor(c.x);
+  const cy = Math.floor(c.y + Math.sin(worldTime * 5 + c.bob) * 5);
+  const pulse = 0.55 + 0.45 * Math.abs(Math.cos(worldTime * 4 + c.bob));
+  const img = SPRITE_IMG.moeda;
+  const sp = SPRITES.moeda;
+  const dh = Math.round(sp.altura * 1.18);
+  const dw = Math.max(8, Math.round(sp.largura * 1.18 * pulse));
+
+  ctx.drawImage(img, Math.floor(cx - dw / 2), Math.floor(cy - dh / 2), dw, dh);
+}
+
+function drawSpike(s) {
+  const x = Math.floor(s.x);
+  const y = Math.floor(s.y);
+  const img = SPRITE_IMG.espinho;
+  const sp = SPRITES.espinho;
+  const scale = 1.05;
+  const dw = Math.round(sp.largura * scale);
+  const dh = Math.round(sp.altura * scale);
+  for (let i = 0; i < s.count; i++) {
+    const sx = Math.floor(x + i * (dw - 14) - 10);
+    ctx.drawImage(img, sx, Math.floor(y - dh + 4), dw, dh);
+  }
+}
+
+function drawPlayer() {
+  // Escolhe a pose entre os 4 sprites convertidos!
+  let pose = "correndo";
+  let bobY = 0;
+  if (state === "start") {
+    pose = "parado";
+    bobY = Math.sin(worldTime * 3.5) * 4;
+  } else if (player.dashTimer > 0) {
+    pose = "dash";
+  } else if (!player.grounded) {
+    pose = "pulando";
+  } else {
+    pose = "correndo";
+    bobY = Math.abs(Math.sin(player.runAnim)) * -4;
+  }
+
+  const sp = SPRITES[pose];
+  const img = getUnicornPoseCanvas(selectedUnicornId, pose);
+  const dw = Math.round(sp.largura * PLAYER_SCALE);
+  const dh = Math.round(sp.altura * PLAYER_SCALE);
+
+  // Desenha rastros do dash
+  for (const tr of trails) {
+    const tsp = SPRITES[tr.pose];
+    const timg = getUnicornPoseCanvas(selectedUnicornId, tr.pose);
+    const a = (tr.life / tr.maxLife) * 0.45;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.drawImage(timg, Math.floor(tr.x - 14), Math.floor(tr.y + player.h - dh + 6), Math.round(tsp.largura * PLAYER_SCALE), Math.round(tsp.altura * PLAYER_SCALE));
+    ctx.restore();
+  }
+
+  // Piscar se invulnerável
+  if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(img, Math.floor(player.x - 14), Math.floor(player.y + player.h - dh + bobY + 4), dw, dh);
+    ctx.restore();
+    return;
+  }
+
+  ctx.drawImage(img, Math.floor(player.x - 14), Math.floor(player.y + player.h - dh + bobY + 4), dw, dh);
+}
+
+function render() {
+  ctx.save();
+  if (shakeTime > 0) {
+    const ox = (Math.random() - 0.5) * shakeMag * 2;
+    const oy = (Math.random() - 0.5) * shakeMag * 2;
+    ctx.translate(ox, oy);
+  }
+
+  drawBackground();
+  for (const p of platforms) drawPlatform(p);
+  for (const s of spikes) drawSpike(s);
+  for (const c of coinsArr) if (c.alive) drawCoin(c);
+  for (const m of melons) if (m.alive) drawMelon(m);
+  drawPlayer();
+
+  // Partículas em pixel
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), Math.floor(pt.size), Math.floor(pt.size));
+  }
+  ctx.globalAlpha = 1;
+
+  // Textos flutuantes
+  ctx.font = "900 16px 'Courier New', monospace";
+  ctx.textAlign = "center";
+  for (const fl of floaters) {
+    ctx.globalAlpha = Math.max(0, fl.life / fl.maxLife);
+    ctx.fillStyle = "#180a28";
+    ctx.fillText(fl.text, fl.x + 2, fl.y + 2);
+    ctx.fillStyle = fl.color;
+    ctx.fillText(fl.text, fl.x, fl.y);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+// === LOOP PRINCIPAL ===
+function loop(ts) {
+  if (!lastTime) lastTime = ts;
+  const dt = Math.min(0.05, (ts - lastTime) / 1000);
+  lastTime = ts;
+
+  update(dt);
+  render();
+  rafId = requestAnimationFrame(loop);
+}
+
+function startGame() {
+  sfx.unlock();
+  resetGame();
+  state = "playing";
+  screenStart.classList.add("hidden");
+  screenPause.classList.add("hidden");
+  screenOver.classList.add("hidden");
+  updateMobileHint();
+}
+
+function togglePause() {
+  if (state === "playing") {
+    state = "paused";
+    screenPause.classList.remove("hidden");
+  } else if (state === "paused") {
+    state = "playing";
+    screenPause.classList.add("hidden");
+    lastTime = 0;
+  }
+}
+
+// === EVENTOS ===
+document.getElementById("btn-play").addEventListener("click", startGame);
+document.getElementById("btn-retry").addEventListener("click", startGame);
+document.getElementById("btn-menu-over").addEventListener("click", () => {
+  sfx.unlock();
+  resetGame();
+  state = "start";
+  screenOver.classList.add("hidden");
+  screenPause.classList.add("hidden");
+  screenStart.classList.remove("hidden");
+  updateMobileHint();
+});
+document.getElementById("btn-resume").addEventListener("click", togglePause);
+document.getElementById("btn-restart-pause").addEventListener("click", startGame);
+btnPause.addEventListener("click", togglePause);
+
+btnMute.addEventListener("click", () => {
+  sfx.muted = !sfx.muted;
+  btnMute.textContent = sfx.muted ? "🔇" : "🔊";
+});
+
+// Controles de toque / mouse
+btnJump.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  btnJump.classList.add("pressed");
+  triggerJump();
+});
+btnJump.addEventListener("pointerup", () => btnJump.classList.remove("pressed"));
+btnJump.addEventListener("pointerleave", () => btnJump.classList.remove("pressed"));
+
+btnDash.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  btnDash.classList.add("pressed");
+  triggerDash();
+});
+btnDash.addEventListener("pointerup", () => btnDash.classList.remove("pressed"));
+btnDash.addEventListener("pointerleave", () => btnDash.classList.remove("pressed"));
+
+// Teclado
+window.addEventListener("keydown", (e) => {
+  if (["Space", "ArrowUp", "ArrowRight", "ArrowDown"].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+
+  if (e.code === "KeyM") {
+    sfx.muted = !sfx.muted;
+    btnMute.textContent = sfx.muted ? "🔇" : "🔊";
+    return;
+  }
+  if (e.code === "KeyP" || e.code === "Escape") {
+    if (state === "playing" || state === "paused") togglePause();
+    return;
+  }
+  if (state === "start" && (e.code === "Space" || e.code === "Enter")) {
+    startGame();
+    return;
+  }
+  if (state === "over" && (e.code === "Space" || e.code === "Enter" || e.code === "KeyR")) {
+    startGame();
+    return;
+  }
+  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+    triggerJump();
+  } else if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "ArrowRight" || e.code === "KeyD" || e.code === "KeyX" || e.code === "KeyZ") {
+    triggerDash();
+  }
+});
+
+// === MODO MOBILE (Botões + Toque direto na tela + Gestos) ===
+const btnMobileMode = document.getElementById("btn-mobile-mode");
+const touchControls = document.getElementById("touch-controls");
+const mobileHint = document.getElementById("mobile-hint");
+const tapFlashLeft = document.getElementById("tap-flash-left");
+const tapFlashRight = document.getElementById("tap-flash-right");
+
+// 0 = Botões normais + toque na tela | 1 = Botões transparentes | 2 = Só toque direto na tela
+let mobileCtrlMode = loadStorage("melancia_dash_ctrl_mode", 0);
+let hintDismissed = false;
+
+function applyMobileCtrlMode() {
+  touchControls.classList.remove("ghost", "hidden-btns");
+  if (mobileCtrlMode === 1) {
+    touchControls.classList.add("ghost");
+    btnMobileMode.title = "Botões transparentes (toque p/ alternar)";
+  } else if (mobileCtrlMode === 2) {
+    touchControls.classList.add("hidden-btns");
+    btnMobileMode.title = "Só toque na tela (toque p/ alternar)";
+  } else {
+    btnMobileMode.title = "Botões visíveis + toque (toque p/ alternar)";
+  }
+}
+
+function updateMobileHint() {
+  if (!mobileHint) return;
+  const isNarrow = window.innerHeight > window.innerWidth;
+  if (state === "playing" && isNarrow && !hintDismissed) {
+    mobileHint.classList.remove("hidden");
+  } else {
+    mobileHint.classList.add("hidden");
+  }
+}
+
+function flashSide(side) {
+  const el = side === "left" ? tapFlashLeft : tapFlashRight;
+  if (!el) return;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 130);
+}
+
+btnMobileMode.addEventListener("click", () => {
+  mobileCtrlMode = (mobileCtrlMode + 1) % 3;
+  saveStorage("melancia_dash_ctrl_mode", mobileCtrlMode);
+  applyMobileCtrlMode();
+  const labels = ["BOTÕES + TOQUE 📱", "BOTÕES SUAVES ✨", "SÓ TOQUE NA TELA 👆"];
+  spawnFloater(player.x + 60, Math.max(100, player.y - 24), labels[mobileCtrlMode], "#67e8f9");
+});
+
+mobileHint.addEventListener("click", () => {
+  hintDismissed = true;
+  mobileHint.classList.add("hidden");
+});
+
+// Toque direto em qualquer lugar do canvas (multitouch + swipe!)
+const activePointers = new Map();
+canvas.addEventListener("pointerdown", (e) => {
+  if (state !== "playing") return;
+  e.preventDefault();
+  sfx.unlock();
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, swiped: false });
+  const rect = canvas.getBoundingClientRect();
+  if (e.clientX - rect.left < rect.width * 0.5) {
+    flashSide("left");
+    triggerJump();
+  } else {
+    flashSide("right");
+    triggerDash();
+  }
+});
+canvas.addEventListener("pointermove", (e) => {
+  const p = activePointers.get(e.pointerId);
+  if (!p || p.swiped || state !== "playing") return;
+  const dx = e.clientX - p.x;
+  const dy = e.clientY - p.y;
+  if (dx > 42 && Math.abs(dx) > Math.abs(dy)) {
+    p.swiped = true;
+    flashSide("right");
+    triggerDash();
+  } else if (dy < -42 && Math.abs(dy) > Math.abs(dx)) {
+    p.swiped = true;
+    flashSide("left");
+    triggerJump();
+  }
+});
+canvas.addEventListener("pointerup", (e) => activePointers.delete(e.pointerId));
+canvas.addEventListener("pointercancel", (e) => activePointers.delete(e.pointerId));
+
+applyMobileCtrlMode();
+
+// Início
+window.addEventListener("load", () => {
+  const hci = document.getElementById("hud-coin-icon");
+  const hmi = document.getElementById("hud-melon-icon");
+  if (hci) hci.src = COIN_DATA_URL;
+  if (hmi) hmi.src = MELON_DATA_URL;
+  selectedUnicornId = loadStorage("melancia_dash_unicorn", "fofo");
+  if (!UNICORNS.some(u => u.id === selectedUnicornId)) selectedUnicornId = "fofo";
+  const pickerEl = document.getElementById("pony-picker");
+  if (pickerEl) {
+    pickerEl.innerHTML = "";
+    UNICORNS.forEach((u) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pony-card" + (u.id === selectedUnicornId ? " selected" : "");
+      btn.style.setProperty("--pony-accent", u.accent);
+      btn.style.setProperty("--pony-glow", u.glow);
+      const pv = document.createElement("canvas");
+      pv.width = SPRITES.parado.largura;
+      pv.height = SPRITES.parado.altura;
+      const px = pv.getContext("2d");
+      px.imageSmoothingEnabled = false;
+      px.drawImage(getUnicornPoseCanvas(u.id, "parado"), 0, 0);
+      const nm = document.createElement("span");
+      nm.className = "pony-name";
+      nm.textContent = u.name;
+      btn.append(pv, nm);
+      btn.addEventListener("click", () => {
+        sfx.unlock();
+        sfx.coin();
+        selectedUnicornId = u.id;
+        saveStorage("melancia_dash_unicorn", u.id);
+        pickerEl.querySelectorAll(".pony-card").forEach(el => el.classList.remove("selected"));
+        btn.classList.add("selected");
+        spawnParticles(player.x + 28, player.y + 30, 14, u.trail, 170, 5, 100);
+      });
+      pickerEl.appendChild(btn);
+    });
+  }
+  resizeCanvas();
+  initScenery();
+  resetGame();
+  state = "start";
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

@@ -19,27 +19,7 @@ Ao abrir o editor pela primeira vez, a sala vem montada com uma composição ini
 
 ## Itens disponíveis
 
-O catálogo tem 95 itens. A lista abaixo está agrupada por estilo; no editor, também é possível filtrar por tipo e combinar os filtros:
-
-### Fofo (36)
-
-Abajur, almofada creme, almofada rosa, aquário, bandeirinhas, banquinho planta, cama, caneca, cobertor dobrado, cobertor frente, criado-mudo, despertador, estante, flor vasinho, janela cortinas, lixeira, luzinhas, mesa centro, monstera, mural cortiça, pilha livros, planta média, planta pendurada, prateleira livros, prateleira simples, presente, quadro flores, quadro mini, quadro paisagem, sofá, tapete boho, tapete oval, tapete rosa, treliça plantas, trepadeira e ursinho.
-
-### Gamer (20)
-
-Almofada coração, cadeira gamer, cama gamer, cobertor gamer, console portátil, gabinete gamer, headset gato, janela gamer, mesa gamer, monitor azul, monitor roxo, mouse mousepad, neon controle, neon coração, painéis RGB, puff rosa, suculenta gamer, tapete controle, teclado gamer e webcam rosa.
-
-### Gótico (12)
-
-Almofada caveira, bola cristal, cama gótica, cobertor gótico, ervas secas, estante gótica, janela vitral, mesa cristal, poltrona gótica, tapeçaria lua, tapete morcego e velas góticas.
-
-### Otaku (16)
-
-Cama otaku, caneta digital, cobertor otaku, estante mangá, gatinho sorte, janela persiana, luminária mesa, máquina gachapon, mesa desenho, mesa digitalizadora, notebook, pelúcia coelho, porta-lápis, pôster anime, tapete coelho e vitrine figures.
-
-### Patricinha (11)
-
-Abajur dourado, cama patricinha, chaise rosa, cobertor patricinha, guarda-roupa dourado, janela patricinha, lustre dourado, penteadeira dourada, quadro vestido, tapete coração e vaso rosas.
+O catálogo reúne 562 itens em estilos como fofo, gamer, gótico, otaku e patricinha. Além de filtrar por tipo e estilo, é possível explorar ambientes como cozinha, banheiro, escritório, lavanderia, sala, quarto e jardim.
 
 ## Sobre o arquivo
 
@@ -50,3 +30,7 @@ Para preparar sprites transparentes em formato JSON, consulte o [guia do convers
 ## Cenários animados
 
 A [galeria de cenários](Cenarios/cenarios_pixel_art_galeria_animada_160_160.html) reúne cinco cenas em pixel art com animações independentes. Abra o arquivo diretamente no navegador para alternar entre os cenários, pausar a animação e ajustar a velocidade. Os dados JSON de cada cena também podem ser copiados ou baixados pela própria interface.
+
+## Jogo Melancia Dash
+
+O [Melancia Dash](melancia_dash_pixel_runner.html) é um jogo de plataforma em pixel art, jogável no computador e no celular. Salte entre ilhas, desvie de espinhos e use o dash para estourar melancias. Abra o arquivo diretamente no navegador.
